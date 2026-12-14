@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Consulta o estado do tempo e a previsão para os próximos cinco dias.">
+  <title>ClimaJá | Meteorologia</title>
+
+  <!-- Bootstrap 5 (versão estável; o endereço 6.0.0-alpha.2 indicado não corresponde a uma versão estável disponível) -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --glass: rgba(15, 25, 42, .58);
+      --glass-border: rgba(255,255,255,.19);
+      --white: #fff;
+      --muted: rgba(255,255,255,.76);
+      --accent: #9ee7ff;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      margin: 0;
+      color: var(--white);
+      font-family: "DM Sans", sans-serif;
+      background: #14283c;
+      overflow-x: hidden;
+    }
+
+    /* O carrossel ocupa todo o fundo; a camada escura mantém o texto legível. */
+    .background-carousel, .background-carousel .carousel-inner,
+    .background-carousel .carousel-item {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: -3;
+    }
+    .background-carousel .carousel-item {
+      background-size: cover;
+      background-position: center;
+      transition: transform 1.2s ease, opacity 1.2s ease;
+    }
+    .background-carousel .carousel-item.active { transform: scale(1.025); }
+    .background-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      background: linear-gradient(115deg, rgba(7,18,33,.82), rgba(7,18,33,.42) 55%, rgba(7,18,33,.7));
+    }
+
+    .navbar {
+      background: rgba(8, 20, 35, .58);
+      border-bottom: 1px solid rgba(255,255,255,.13);
+      backdrop-filter: blur(16px);
+    }
+    .navbar-brand {
+      color: white !important;
+      font: 800 1.45rem "Outfit", sans-serif;
+      letter-spacing: -.7px;
+    }
+    .brand-mark { color: var(--accent); }
+    .nav-link {
+      color: rgba(255,255,255,.82) !important;
+      font-weight: 600;
+      margin-left: .35rem;
+    }
+    .nav-link:hover, .nav-link.active { color: var(--accent) !important; }
+
+    main { padding: 3.2rem 0 2rem; }
+    .eyebrow {
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 2.5px;
+      font-size: .75rem;
+      font-weight: 700;
+    }
+    h1, h2, h3, .display-temp { font-family: "Outfit", sans-serif; }
+    h1 {
+      font-weight: 700;
+      letter-spacing: -1.6px;
+      font-size: clamp(2.4rem, 5vw, 4.2rem);
+    }
+    .intro { color: var(--muted); max-width: 560px; }
+
+    .glass-card {
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      border-radius: 24px;
+      box-shadow: 0 18px 55px rgba(0,0,0,.2);
+      backdrop-filter: blur(18px);
+    }
+    .search-wrap {
+      display: flex;
+      gap: .6rem;
+      padding: .5rem;
+      max-width: 620px;
+      margin-top: 1.7rem;
+    }
+    .search-wrap .form-control {
+      min-width: 0;
+      border: 0;
+      color: white;
+      background: transparent;
+      box-shadow: none;
+      padding: .8rem 1rem;
+    }
+    .search-wrap .form-control::placeholder { color: rgba(255,255,255,.62); }
+    .btn-search {
+      border: 0;
+      border-radius: 15px;
+      padding: .8rem 1.25rem;
+      background: var(--accent);
+      color: #10283a;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .btn-search:hover { background: #c1f0ff; color: #10283a; }
+
+    .weather-panel { padding: 1.5rem; margin-top: 1.5rem; }
+    .city-name { font-size: 1.45rem; font-weight: 700; }
+    .date-line { color: var(--muted); font-size: .9rem; }
+    .weather-main {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+      margin: .8rem 0 1.1rem;
+    }
+    .weather-icon { width: 112px; height: 112px; filter: drop-shadow(0 8px 18px rgba(0,0,0,.18)); }
+    .display-temp { font-size: clamp(3.5rem, 8vw, 5.5rem); line-height: 1; font-weight: 600; letter-spacing: -4px; }
+    .description { color: var(--muted); text-transform: capitalize; font-size: 1.05rem; }
+    .detail-tile {
+      height: 100%;
+      padding: 1rem;
+      border-radius: 17px;
+      background: rgba(255,255,255,.09);
+      border: 1px solid rgba(255,255,255,.09);
+    }
+    .detail-label { color: var(--muted); font-size: .8rem; }
+    .detail-value { font-size: 1.1rem; font-weight: 700; margin-top: .25rem; }
+
+    .nav-tabs {
+      border-bottom: 1px solid rgba(255,255,255,.2);
+      gap: .5rem;
+    }
+    .nav-tabs .nav-link {
+      border: 0 !important;
+      border-radius: 12px 12px 0 0;
+      padding: .85rem 1.1rem;
+      margin: 0;
+      color: rgba(255,255,255,.7) !important;
+    }
+    .nav-tabs .nav-link.active {
+      background: rgba(255,255,255,.13) !important;
+      color: var(--accent) !important;
+    }
+    .tab-content { padding-top: 1.25rem; }
+    .forecast-card {
+      height: 100%;
+      padding: 1rem .75rem;
+      text-align: center;
+      background: rgba(255,255,255,.09);
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 18px;
+    }
+    .forecast-card img { width: 65px; height: 65px; }
+    .forecast-day { font-weight: 700; }
+    .forecast-date { color: var(--muted); font-size: .78rem; }
+    .forecast-desc { color: var(--muted); font-size: .8rem; text-transform: capitalize; min-height: 2.4rem; }
+    .forecast-temp { font-weight: 700; }
+    .muted { color: var(--muted); }
+    #status { min-height: 1.5rem; color: #ffe4a8; font-size: .9rem; }
+    .loading { opacity: .65; pointer-events: none; }
+    footer { color: rgba(255,255,255,.65); font-size: .8rem; padding: 1.5rem 0; }
+    footer a { color: var(--accent); }
+    .carousel-indicators [data-bs-target] { width: 7px; height: 7px; border-radius: 50%; }
+    @media (max-width: 576px) {
+      main { padding-top: 2.3rem; }
+      .weather-panel { padding: 1.1rem; }
+      .weather-icon { width: 85px; height: 85px; }
+      .search-wrap { gap: .25rem; }
+      .btn-search { padding: .7rem .85rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Carrossel de imagens do Unsplash -->
+  <div id="backgroundCarousel" class="carousel slide carousel-fade background-carousel"
+       data-bs-ride="carousel" data-bs-interval="6500" aria-hidden="true">
+    <div class="carousel-inner" id="backgroundSlides">
+      <div class="carousel-item active" style="background-image:url('https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=2000&q=85')"></div>
+      <div class="carousel-item" style="background-image:url('https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=2000&q=85')"></div>
+      <div class="carousel-item" style="background-image:url('https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=2000&q=85')"></div>
+    </div>
+    <div class="carousel-indicators">
+      <button type="button" data-bs-target="#backgroundCarousel" data-bs-slide-to="0" class="active" aria-label="Imagem 1"></button>
+      <button type="button" data-bs-target="#backgroundCarousel" data-bs-slide-to="1" aria-label="Imagem 2"></button>
+      <button type="button" data-bs-target="#backgroundCarousel" data-bs-slide-to="2" aria-label="Imagem 3"></button>
+    </div>
+  </div>
+  <div class="background-overlay"></div>
+
+  <nav class="navbar navbar-expand-lg navbar-dark sticky-top">
+    <div class="container">
+      <a class="navbar-brand" href="#inicio"><span class="brand-mark">☀</span> ClimaJá</a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menu"
+              aria-controls="menu" aria-expanded="false" aria-label="Abrir menu">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="menu">
+        <ul class="navbar-nav ms-auto">
+          <li class="nav-item"><a class="nav-link active" href="#inicio">Início</a></li>
+          <li class="nav-item"><a class="nav-link" href="#meteorologia">Meteorologia</a></li>
+          <li class="nav-item"><a class="nav-link" href="#previsao">Previsão 5 dias</a></li>
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container" id="inicio">
+    <div class="row">
+      <div class="col-lg-9 col-xl-8">
+        <p class="eyebrow mb-2">O tempo, à tua maneira</p>
+        <h1>Descobre o tempo<br>em qualquer cidade.</h1>
+        <p class="intro mt-3">Pesquisa uma cidade e consulta as condições meteorológicas atuais e a previsão para os próximos cinco dias.</p>
+
+        <form id="searchForm" class="glass-card search-wrap" role="search">
+          <span class="d-flex align-items-center ps-2" aria-hidden="true">⌕</span>
+          <input id="cityInput" class="form-control" type="search" placeholder="Ex.: Guimarães, Lisboa, Paris..." aria-label="Nome da cidade" required>
+          <button class="btn btn-search" id="searchButton" type="submit">Pesquisar</button>
+        </form>
+        <div id="status" class="mt-2" role="status" aria-live="polite"></div>
+
+        <section id="meteorologia" class="glass-card weather-panel">
+          <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+            <div>
+              <div class="city-name" id="cityName">Guimarães, PT</div>
+              <div class="date-line" id="currentDate">Pesquisa uma cidade para atualizar os dados</div>
+            </div>
+            <span class="badge rounded-pill text-bg-light text-dark px-3 py-2">Agora</span>
+          </div>
+
+          <div class="weather-main">
+            <img id="weatherIcon" class="weather-icon" src="https://openweathermap.org/img/wn/02d@2x.png" alt="Ícone do estado do tempo">
+            <div>
+              <div class="display-temp"><span id="temperature">--</span><span class="fs-2 align-top">°C</span></div>
+              <div class="description" id="weatherDescription">À espera da pesquisa...</div>
+            </div>
+          </div>
+
+          <div class="row g-2">
+            <div class="col-6 col-md-3">
+              <div class="detail-tile"><div class="detail-label">Sensação térmica</div><div class="detail-value" id="feelsLike">--°</div></div>
+            </div>
+            <div class="col-6 col-md-3">
+              <div class="detail-tile"><div class="detail-label">Humidade</div><div class="detail-value" id="humidity">--%</div></div>
+            </div>
+            <div class="col-6 col-md-3">
+              <div class="detail-tile"><div class="detail-label">Vento</div><div class="detail-value" id="wind">-- km/h</div></div>
+            </div>
+            <div class="col-6 col-md-3">
+              <div class="detail-tile"><div class="detail-label">Pressão</div><div class="detail-value" id="pressure">-- hPa</div></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="previsao" class="glass-card p-3 p-md-4 mt-4">
+          <ul class="nav nav-tabs" id="weatherTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+              <button class="nav-link active" id="today-tab" data-bs-toggle="tab" data-bs-target="#today-pane"
+                      type="button" role="tab" aria-controls="today-pane" aria-selected="true">Tempo atual</button>
+            </li>
+            <li class="nav-item" role="presentation">
+              <button class="nav-link" id="forecast-tab" data-bs-toggle="tab" data-bs-target="#forecast-pane"
+                      type="button" role="tab" aria-controls="forecast-pane" aria-selected="false">Previsão 5 dias</button>
+            </li>
+          </ul>
+
+          <div class="tab-content">
+            <div class="tab-pane fade show active" id="today-pane" role="tabpanel" aria-labelledby="today-tab">
+              <h2 class="h5 mb-2">Condições meteorológicas</h2>
+              <p class="muted mb-0">A informação apresentada é atualizada quando pesquisares uma cidade.</p>
+            </div>
+            <div class="tab-pane fade" id="forecast-pane" role="tabpanel" aria-labelledby="forecast-tab">
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="h5 mb-0">Próximos cinco dias</h2>
+                <span class="muted small">Previsão por dia</span>
+              </div>
+              <div id="forecastContainer" class="row g-2">
+                <div class="col-12 muted">Pesquisa uma cidade para ver a previsão.</div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="container text-center">
+    Dados meteorológicos: <a href="https://openweathermap.org/" target="_blank" rel="noopener">OpenWeather</a>.
+    Fotografias: <a href="https://unsplash.com/" target="_blank" rel="noopener">Unsplash</a>.
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    // As chaves estão configuradas neste ficheiro para testar localmente.
+    // Não publiques este HTML com chaves API: qualquer pessoa pode vê-las.
+    const OPENWEATHER_API_KEY = "45a49e26cbd17a0d93e2c191f69023f";
+    const UNSPLASH_ACCESS_KEY = "B0GAL3_QKV2GG9581Zfc-bxd4qNDDB7ZS0R4wqjdDyY";
+
+    const form = document.getElementById("searchForm");
+    const cityInput = document.getElementById("cityInput");
+    const statusMessage = document.getElementById("status");
+    const searchButton = document.getElementById("searchButton");
+
+    function showStatus(message, isError = false) {
+      statusMessage.textContent = message;
+      statusMessage.style.color = isError ? "#ffd0d0" : "#ffe4a8";
+    }
+
+    function formatDate(dateString) {
+      return new Intl.DateTimeFormat("pt-PT", {
+        weekday: "long", day: "numeric", month: "long"
+      }).format(new Date(dateString));
+    }
+
+    async function getWeather(city) {
+      if (OPENWEATHER_API_KEY.startsWith("COLOCA_AQUI")) {
+        throw new Error("Falta colocar a chave da OpenWeather no início do JavaScript.");
+      }
+
+      // Primeiro converte o nome da cidade em coordenadas.
+      const geoUrl = new URL("https://api.openweathermap.org/geo/1.0/direct");
+      geoUrl.search = new URLSearchParams({
+        q: city, limit: "1", appid: OPENWEATHER_API_KEY
+      });
+
+      const geoResponse = await fetch(geoUrl);
+      if (!geoResponse.ok) throw new Error("Não foi possível pesquisar a cidade.");
+      const locations = await geoResponse.json();
+      if (!locations.length) throw new Error("Cidade não encontrada. Confirma o nome e tenta novamente.");
+
+      const { lat, lon, name, country, state } = locations[0];
+      const params = new URLSearchParams({
+        lat, lon, appid: OPENWEATHER_API_KEY, units: "metric", lang: "pt"
+      });
+
+      const [currentResponse, forecastResponse] = await Promise.all([
+        fetch(`https://api.openweathermap.org/data/2.5/weather?${params}`),
+        fetch(`https://api.openweathermap.org/data/2.5/forecast?${params}`)
+      ]);
+
+      if (!currentResponse.ok || !forecastResponse.ok) {
+        throw new Error("A API não conseguiu devolver os dados meteorológicos. Verifica a chave e o acesso ao serviço.");
+      }
+
+      const current = await currentResponse.json();
+      const forecast = await forecastResponse.json();
+
+      renderCurrent(current, name, country, state);
+      renderForecast(forecast.list);
+
+      // As imagens são pesquisadas depois de os dados meteorológicos aparecerem.
+      showStatus(`Meteorologia de ${name} atualizada. A procurar fotografias...`);
+      const imageSource = await loadUnsplashBackgrounds(name);
+      if (imageSource) {
+        showStatus(`Meteorologia e fotografias de ${name} atualizadas (${imageSource}).`);
+      } else {
+        showStatus(`O tempo de ${name} foi atualizado, mas não foram encontradas fotografias.`, true);
+      }
+    }
+
+    function renderCurrent(data, city, country, state) {
+      const place = [city, state, country].filter(Boolean).join(", ");
+      document.getElementById("cityName").textContent = place;
+      document.getElementById("currentDate").textContent =
+        new Intl.DateTimeFormat("pt-PT", {
+          weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit"
+        }).format(new Date(data.dt * 1000));
+
+      document.getElementById("temperature").textContent = Math.round(data.main.temp);
+      document.getElementById("weatherDescription").textContent = data.weather[0].description;
+      document.getElementById("weatherIcon").src =
+        `https://openweathermap.org/img/wn/${data.weather[0].icon}@2x.png`;
+      document.getElementById("weatherIcon").alt = data.weather[0].description;
+      document.getElementById("feelsLike").textContent = `${Math.round(data.main.feels_like)}°C`;
+      document.getElementById("humidity").textContent = `${data.main.humidity}%`;
+      document.getElementById("wind").textContent = `${(data.wind.speed * 3.6).toFixed(1)} km/h`;
+      document.getElementById("pressure").textContent = `${data.main.pressure} hPa`;
+    }
+
+    function renderForecast(items) {
+      // A API devolve previsões de 3 em 3 horas. Escolhemos a entrada mais próxima do meio-dia
+      // para representar cada dia e mostramos até cinco dias.
+      const byDay = new Map();
+
+      items.forEach(item => {
+        const date = item.dt_txt.split(" ")[0];
+        const hour = Number(item.dt_txt.split(" ")[1].slice(0, 2));
+        const distanceFromNoon = Math.abs(hour - 12);
+
+        if (!byDay.has(date) || distanceFromNoon < byDay.get(date).distance) {
+          byDay.set(date, { item, distance: distanceFromNoon });
+        }
+      });
+
+      const days = [...byDay.entries()].slice(0, 5);
+      const container = document.getElementById("forecastContainer");
+      container.innerHTML = "";
+
+      days.forEach(([date, info]) => {
+        const item = info.item;
+        const dayName = new Intl.DateTimeFormat("pt-PT", { weekday: "short" })
+          .format(new Date(`${date}T12:00:00`));
+        const dayDate = new Intl.DateTimeFormat("pt-PT", { day: "2-digit", month: "2-digit" })
+          .format(new Date(`${date}T12:00:00`));
+
+        const col = document.createElement("div");
+        col.className = "col-6 col-md";
+        col.innerHTML = `
+          <article class="forecast-card">
+            <div class="forecast-day text-capitalize">${dayName}</div>
+            <div class="forecast-date">${dayDate}</div>
+            <img src="https://openweathermap.org/img/wn/${item.weather[0].icon}@2x.png"
+                 alt="${item.weather[0].description}">
+            <div class="forecast-desc">${item.weather[0].description}</div>
+            <div class="forecast-temp">${Math.round(item.main.temp)}°C</div>
+            <div class="muted small">Hum. ${item.main.humidity}%</div>
+          </article>`;
+        container.appendChild(col);
+      });
+    }
+
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      const city = cityInput.value.trim();
+      if (!city) return;
+
+      searchButton.disabled = true;
+      searchButton.textContent = "A pesquisar...";
+      form.classList.add("loading");
+      showStatus("A procurar informação meteorológica...");
+
+      try {
+        await getWeather(city);
+      } catch (error) {
+        showStatus(error.message || "Ocorreu um erro. Tenta novamente.", true);
+      } finally {
+        searchButton.disabled = false;
+        searchButton.textContent = "Pesquisar";
+        form.classList.remove("loading");
+      }
+    });
+
+    // Procura primeiro no Unsplash. Se a chave/API falhar, tenta Wikimedia Commons
+    // (pesquisa pública, sem chave) para não deixar o carrossel sem imagens da cidade.
+    async function loadUnsplashBackgrounds(city) {
+      if (!city) return false;
+
+      const slides = document.getElementById("backgroundSlides");
+      const indicators = document.querySelector(".carousel-indicators");
+
+      function updateCarousel(urls, sourceName) {
+        if (!urls.length) return false;
+
+        slides.innerHTML = "";
+        urls.slice(0, 3).forEach((imageUrl, index) => {
+          const slide = document.createElement("div");
+          slide.className = `carousel-item${index === 0 ? " active" : ""}`;
+          slide.style.backgroundImage = `url("${imageUrl}")`;
+          slides.appendChild(slide);
+        });
+
+        indicators.innerHTML = "";
+        slides.querySelectorAll(".carousel-item").forEach((slide, index) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.dataset.bsTarget = "#backgroundCarousel";
+          button.dataset.bsSlideTo = String(index);
+          button.setAttribute("aria-label", `Imagem ${index + 1}`);
+          if (index === 0) {
+            button.className = "active";
+            button.setAttribute("aria-current", "true");
+          }
+          indicators.appendChild(button);
+        });
+
+        const carouselElement = document.getElementById("backgroundCarousel");
+        const oldCarousel = bootstrap.Carousel.getInstance(carouselElement);
+        if (oldCarousel) oldCarousel.dispose();
+        new bootstrap.Carousel(carouselElement, {
+          interval: 6500, ride: "carousel", pause: false, wrap: true
+        });
+        return true;
+      }
+
+      // 1) Unsplash Search API.
+      try {
+        if (!UNSPLASH_ACCESS_KEY.startsWith("COLOCA_AQUI")) {
+          const url = new URL("https://api.unsplash.com/search/photos");
+          url.search = new URLSearchParams({
+            query: `${city} city landmark`,
+            per_page: "3",
+            orientation: "landscape",
+            client_id: UNSPLASH_ACCESS_KEY
+          });
+
+          const response = await fetch(url);
+          if (response.ok) {
+            const data = await response.json();
+            const urls = (data.results || [])
+              .map(photo => photo.urls && (photo.urls.regular || photo.urls.full))
+              .filter(Boolean);
+
+            if (urls.length && updateCarousel(urls, "Unsplash")) return "Unsplash";
+          } else {
+            console.warn("Unsplash respondeu com o estado HTTP", response.status,
+              "- confirma se foi usada a Access Key (não a Secret Key).");
+          }
+        }
+      } catch (error) {
+        console.warn("Erro ao consultar Unsplash:", error);
+      }
+
+      // 2) Alternativa: pesquisa imagens da cidade no Wikimedia Commons sem API key.
+      try {
+        const commonsUrl = new URL("https://commons.wikimedia.org/w/api.php");
+        commonsUrl.search = new URLSearchParams({
+          action: "query",
+          generator: "search",
+          gsrsearch: `${city} city`,
+          gsrnamespace: "6",
+          gsrlimit: "12",
+          prop: "imageinfo",
+          iiprop: "url",
+          iiurlwidth: "1600",
+          format: "json",
+          origin: "*"
+        });
+
+        const response = await fetch(commonsUrl);
+        if (!response.ok) throw new Error(`Wikimedia HTTP ${response.status}`);
+        const data = await response.json();
+        const pages = Object.values(data.query?.pages || {});
+        const urls = pages
+          .map(page => page.imageinfo?.[0]?.thumburl || page.imageinfo?.[0]?.url)
+          .filter(url => url && /\.(jpg|jpeg|png|webp)(\?|$)/i.test(url))
+          .slice(0, 3);
+
+        if (urls.length && updateCarousel(urls, "Wikimedia Commons")) {
+          return "Wikimedia Commons";
+        }
+      } catch (error) {
+        console.warn("Erro ao pesquisar imagens alternativas:", error);
+      }
+
+      return false;
+    }
+
+    getWeather("Guimarães").catch(() => {
+      showStatus("Escreve uma cidade na caixa de pesquisa para consultar o tempo.");
+    });
+  </script>
+</body>
+</html>
